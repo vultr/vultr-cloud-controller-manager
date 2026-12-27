@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -113,6 +115,10 @@ const (
 	syncTimeout = 10
 
 	lbStatusActive = "active"
+
+	// lbMissingMessage is the API error text for an unknown load balancer ID in
+	// lower case, also matched by terraform-provider-vultr.
+	lbMissingMessage = "load balancer subscription id not found"
 )
 
 const (
@@ -143,6 +149,7 @@ func (e *LBIDValidationError) Error() string {
 }
 
 func newLoadbalancers(client *govultr.Client, zone string) cloudprovider.LoadBalancer {
+	client.OnRequestCompleted(recordAPIStatus)
 	return &loadbalancers{client: client, zone: zone}
 }
 
@@ -545,9 +552,12 @@ func (l *loadbalancers) buildLoadBalancerIngress(service *v1.Service, lb *govult
 func (l *loadbalancers) validateLBIDConsistency(ctx context.Context, service *v1.Service, annotatedID string) error {
 	// Check if the annotated ID corresponds to a valid load balancer
 	annotatedLB, err := l.lbByID(ctx, annotatedID)
-	if err != nil {
+	if err == errLbNotFound {
 		// ID in annotation doesn't exist in API - clear annotation and signal re-creation needed
 		return l.clearInvalidLBIDAnnotation(ctx, service, annotatedID)
+	}
+	if err != nil {
+		return err
 	}
 
 	// Load balancer exists - verify it matches the service
@@ -709,9 +719,20 @@ func (l *loadbalancers) lbByName(ctx context.Context, lbName string) (*govultr.L
 }
 
 func (l *loadbalancers) lbByID(ctx context.Context, lbID string) (*govultr.LoadBalancer, error) {
-	vlb, _, err := l.client.LoadBalancer.Get(ctx, lbID) //nolint:bodyclose
-	if err != nil {
+	// The ID comes from an annotation. One that cannot form a URL never reaches the API, so retrying cannot help.
+	lbID = strings.TrimSpace(lbID)
+	if _, err := url.Parse("/load-balancers/" + lbID); err != nil || lbID == "" {
+		klog.Warningf("Load balancer ID %q is not usable, treating it as not found", lbID)
 		return nil, errLbNotFound
+	}
+
+	callCtx, status := withAPIStatus(ctx)
+	vlb, _, err := l.client.LoadBalancer.Get(callCtx, lbID) //nolint:bodyclose
+	if err != nil {
+		if *status == http.StatusNotFound || strings.Contains(strings.ToLower(err.Error()), lbMissingMessage) {
+			return nil, errLbNotFound
+		}
+		return nil, fmt.Errorf("failed to get load balancer %q: %w", lbID, err)
 	}
 
 	return vlb, nil
@@ -727,8 +748,8 @@ func (l *loadbalancers) getVultrLB(ctx context.Context, service *v1.Service) (*g
 
 func (l *loadbalancers) findLoadBalancerByName(ctx context.Context, service *v1.Service) (*govultr.LoadBalancer, error) {
 	defaultLBName := getDefaultLBName(service)
-	if lb, err := l.lbByName(ctx, defaultLBName); err == nil {
-		return lb, nil
+	if lb, err := l.lbByName(ctx, defaultLBName); err != errLbNotFound {
+		return lb, err
 	}
 
 	lbName := l.GetLoadBalancerName(ctx, "", service)
