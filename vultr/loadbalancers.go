@@ -462,7 +462,7 @@ func (l *loadbalancers) sharedLoadBalancerStillReferenced(ctx context.Context, s
 			return true, nil
 		}
 
-		if candidate.Annotations[annoVultrLoadBalancerID] == lbID && candidate.Annotations[annoVultrLoadBalancerLabel] != "" {
+		if strings.TrimSpace(candidate.Annotations[annoVultrLoadBalancerID]) == lbID && candidate.Annotations[annoVultrLoadBalancerLabel] != "" {
 			return true, nil
 		}
 	}
@@ -627,11 +627,13 @@ func (l *loadbalancers) setAndValidateLBIDAnnotation(ctx context.Context, servic
 	}
 
 	// Check if annotation already has the correct value
-	if existingID, hasAnnotation := currentService.Annotations[annoVultrLoadBalancerID]; hasAnnotation {
-		if existingID == expectedLBID {
-			return nil // Already correct
-		}
+	existingID, hasAnnotation := currentService.Annotations[annoVultrLoadBalancerID]
+	if hasAnnotation && existingID == expectedLBID {
+		return nil // Already correct
+	}
 
+	// The same ID with whitespace around it only needs rewriting
+	if hasAnnotation && strings.TrimSpace(existingID) != expectedLBID {
 		// Validate the existing ID using the original service for business logic
 		if validationErr := l.validateLBIDConsistency(ctx, service, existingID); validationErr != nil {
 			// Check if this is a re-creation needed error - if so, propagate it up
@@ -719,17 +721,17 @@ func (l *loadbalancers) lbByName(ctx context.Context, lbName string) (*govultr.L
 }
 
 func (l *loadbalancers) lbByID(ctx context.Context, lbID string) (*govultr.LoadBalancer, error) {
-	// The ID comes from an annotation. One that cannot form a URL never reaches the API, so retrying cannot help.
+	// The ID comes from an annotation. One that needs escaping ("%zz", "?x") would fail or address another URL.
 	lbID = strings.TrimSpace(lbID)
-	if _, err := url.Parse("/load-balancers/" + lbID); err != nil || lbID == "" {
-		klog.Warningf("Load balancer ID %q is not usable, treating it as not found", lbID)
-		return nil, errLbNotFound
+	if lbID == "" || url.PathEscape(lbID) != lbID {
+		return nil, fmt.Errorf("invalid load balancer ID %q: correct the Service annotation %s", lbID, annoVultrLoadBalancerID)
 	}
 
 	callCtx, status := withAPIStatus(ctx)
 	vlb, _, err := l.client.LoadBalancer.Get(callCtx, lbID) //nolint:bodyclose
 	if err != nil {
-		if *status == http.StatusNotFound || strings.Contains(strings.ToLower(err.Error()), lbMissingMessage) {
+		// Either signal alone can come from a gateway while the load balancer is still running.
+		if *status == http.StatusNotFound && strings.Contains(strings.ToLower(err.Error()), lbMissingMessage) {
 			return nil, errLbNotFound
 		}
 		return nil, fmt.Errorf("failed to get load balancer %q: %w", lbID, err)

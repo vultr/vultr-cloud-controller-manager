@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,7 +16,11 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 )
 
-const emptyLBList = `{"load_balancers":[],"meta":{"total":0,"links":{"next":"","prev":""}}}`
+const (
+	emptyLBList  = `{"load_balancers":[],"meta":{"total":0,"links":{"next":"","prev":""}}}`
+	missingLB    = `{"error":"Load Balancer Subscription ID Not Found","status":404}`
+	missingLB503 = `{"error":"Load Balancer Subscription ID Not Found","status":503}`
+)
 
 type apiReply struct {
 	status int
@@ -23,12 +28,14 @@ type apiReply struct {
 }
 
 // newLookupTestLB runs the real govultr client against a local server that gives
-// the replies to GET requests in order, repeating the last one.
+// the replies to GET requests in order, repeating the last one. It counts calls
+// by method and by method and path.
 func newLookupTestLB(t *testing.T, replies ...apiReply) (l *loadbalancers, calls map[string]int) {
 	t.Helper()
 	calls = map[string]int{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls[r.Method]++
+		calls[r.Method+" "+r.URL.Path]++
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Method {
 		case http.MethodGet:
@@ -67,10 +74,14 @@ func TestLoadbalancers_LookupByID(t *testing.T) {
 		reply apiReply
 		gone  bool
 	}{
-		{"404", apiReply{http.StatusNotFound, `{"error":"some other wording","status":404}`}, true},
-		{"404 without a body", apiReply{http.StatusNotFound, ""}, true},
-		{"missing message with another status", apiReply{http.StatusBadRequest, `{"error":"Load Balancer Subscription ID Not Found","status":400}`}, true},
-		{"missing message in another case", apiReply{http.StatusBadRequest, `{"error":"Load balancer subscription ID not found","status":400}`}, true},
+		{"404 with the missing message", apiReply{http.StatusNotFound, missingLB}, true},
+		{"404 with the missing message in another case", apiReply{http.StatusNotFound, `{"error":"Load balancer subscription ID not found","status":404}`}, true},
+		{"404 with other wording", apiReply{http.StatusNotFound, `{"error":"Not found","status":404}`}, false},
+		{"404 with HTML", apiReply{http.StatusNotFound, "<html><body>404 Not Found</body></html>"}, false},
+		{"404 without a body", apiReply{http.StatusNotFound, ""}, false},
+		{"400 with the missing message", apiReply{http.StatusBadRequest, missingLB}, false},
+		{"403 with the missing message", apiReply{http.StatusForbidden, missingLB}, false},
+		{"503 with the missing message", apiReply{http.StatusServiceUnavailable, missingLB503}, false},
 		{"401", apiReply{http.StatusUnauthorized, `{"error":"Unauthorized IP address: 192.0.2.1","status":401}`}, false},
 		{"unrelated not found", apiReply{http.StatusForbidden, `{"error":"User not found","status":403}`}, false},
 		{"429", apiReply{http.StatusTooManyRequests, `{"error":"Rate limit exceeded","status":429}`}, false},
@@ -99,21 +110,24 @@ func TestLoadbalancers_LookupByID(t *testing.T) {
 	}
 }
 
-// An ID that cannot form a URL is not found, and never leads to a new load balancer.
+// An unusable ID says nothing about the load balancer, so the Service must stay until it is corrected.
 func TestLoadbalancers_LookupByID_UnusableID(t *testing.T) {
-	for _, id := range []string{"%zz", "ab\ncd", "", " \n"} {
+	for _, id := range []string{"%zz", "ab\ncd", "", " \n", "?x", "lb-1/forwarding-rules"} {
 		t.Run(strconv.Quote(id), func(t *testing.T) {
 			l, calls := newLookupTestLB(t, apiReply{http.StatusOK, emptyLBList})
 			svc := lookupTestService(map[string]string{annoVultrLoadBalancerID: id})
 
-			if _, exists, err := l.GetLoadBalancer(context.Background(), "cluster", svc); exists || err != nil {
-				t.Errorf("GetLoadBalancer: exists=%v err=%v, want not found", exists, err)
-			}
-			if err := l.EnsureLoadBalancerDeleted(context.Background(), "cluster", svc); err != nil {
-				t.Errorf("EnsureLoadBalancerDeleted: %v", err)
-			}
-			if _, err := l.EnsureLoadBalancer(context.Background(), "cluster", svc, nil); err == nil {
-				t.Error("EnsureLoadBalancer: expected an error")
+			_, _, getErr := l.GetLoadBalancer(context.Background(), "cluster", svc)
+			_, ensureErr := l.EnsureLoadBalancer(context.Background(), "cluster", svc, nil)
+			for call, err := range map[string]error{
+				"GetLoadBalancer":           getErr,
+				"EnsureLoadBalancer":        ensureErr,
+				"UpdateLoadBalancer":        l.UpdateLoadBalancer(context.Background(), "cluster", svc, nil),
+				"EnsureLoadBalancerDeleted": l.EnsureLoadBalancerDeleted(context.Background(), "cluster", svc),
+			} {
+				if err == nil || !strings.Contains(err.Error(), annoVultrLoadBalancerID) {
+					t.Errorf("%s: err=%v, want one that names the annotation", call, err)
+				}
 			}
 			if len(calls) != 0 {
 				t.Errorf("unexpected API calls: %v", calls)
@@ -153,7 +167,10 @@ func TestLoadbalancers_ValidateLBID(t *testing.T) {
 		reply   apiReply
 		cleared bool
 	}{
-		{"404 clears the annotation", apiReply{http.StatusNotFound, `{"error":"x","status":404}`}, true},
+		{"404 with the missing message clears the annotation", apiReply{http.StatusNotFound, missingLB}, true},
+		{"404 with other wording keeps the annotation", apiReply{http.StatusNotFound, `{"error":"x","status":404}`}, false},
+		{"404 without a body keeps the annotation", apiReply{http.StatusNotFound, ""}, false},
+		{"503 with the missing message keeps the annotation", apiReply{http.StatusServiceUnavailable, missingLB503}, false},
 		{"401 keeps the annotation", apiReply{http.StatusUnauthorized, `{"error":"x","status":401}`}, false},
 	}
 
