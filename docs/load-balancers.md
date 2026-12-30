@@ -78,6 +78,22 @@ data:
 ```
 
 
+## Reverse DNS
+
+Set either or both annotations to manage PTR targets. For a shared load balancer, configure them on only one Service.
+
+```yaml
+metadata:
+  annotations:
+    service.beta.kubernetes.io/vultr-loadbalancer-rdns-ipv4: "ingress.example.com"
+    service.beta.kubernetes.io/vultr-loadbalancer-rdns-ipv6: "ingress.example.com;0:0:0:42,other.example.com"
+```
+
+For IPv6, separate records with semicolons. A hostname alone selects the primary address.
+Use `suffix,hostname` for another address in the same /64, with one to four hexadecimal groups for the suffix.
+For example, if the primary address is `2001:db8::1`, the example also sets a PTR for `2001:db8::42`.
+This does not bind additional addresses. Removing an entry or annotation stops managing it and preserves the existing record.
+
 ## Using UDP
 
 To configure a LoadBalancer to use UDP, you must set **both** the <code>protocol</code> and <code>backend-protocol</code> annotations. If you only set <code>protocol</code> to <code>udp</code>, Vultr Load Balancers will default the backend protocol to <code>tcp</code>, which may cause issues with UDP traffic.

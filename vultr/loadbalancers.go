@@ -300,7 +300,7 @@ func (l *loadbalancers) updateLoadBalancerWithLB(ctx context.Context, _ string, 
 		}
 	}
 
-	return nil
+	return l.reconcileReverseDNS(ctx, service, lb)
 }
 
 func (l *loadbalancers) EnsureLoadBalancerDeleted(ctx context.Context, _ string, service *v1.Service) error {
@@ -498,6 +498,9 @@ func (l *loadbalancers) createNewLoadBalancer(ctx context.Context, clusterName s
 		return nil, fmt.Errorf("load-balancer is not yet active - current status: %s", lb.Status)
 	}
 
+	if err := l.reconcileReverseDNS(ctx, service, lb); err != nil {
+		return nil, err
+	}
 	ingress, err := l.buildLoadBalancerIngress(service, lb)
 	if err != nil {
 		return nil, err

@@ -17,6 +17,22 @@ func newFakeClient() *govultr.Client {
 	}
 }
 
+func (f *fakeLB) GetReverseDNS(context.Context, string) (*govultr.LoadBalancerReverseDNS, *http.Response, error) {
+	return &govultr.LoadBalancerReverseDNS{IPV4: []string{}}, nil, nil
+}
+
+func (f *fakeLB) UpdateReverseIPV4(context.Context, string, string) error {
+	return nil
+}
+
+func (f *fakeLB) AddReverseIPV6(context.Context, string, []govultr.LBReverseIPV6) error {
+	return nil
+}
+
+func (f *fakeLB) DeleteReverseIPV6(context.Context, string, string) error {
+	return nil
+}
+
 // FakeInstance creates a fake instance to govultr.Client
 type FakeInstance struct {
 	client *govultr.Client
