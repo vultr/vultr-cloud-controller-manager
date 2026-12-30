@@ -78,6 +78,20 @@ data:
 ```
 
 
+## Using a reserved IPv4 address
+
+Set this annotation before creation to reuse a reserved IPv4 address across Service recreations:
+
+```yaml
+metadata:
+  annotations:
+    service.beta.kubernetes.io/vultr-loadbalancer-reserved-ip: "11111111-2222-4333-8444-555555555555"
+```
+
+Use the UUID of an available IPv4 reservation in the same region, not the literal address.
+If the reservation is unavailable, creation fails rather than falling back to a dynamic address.
+Changing or removing the annotation on an existing load balancer does not change its address or trigger replacement.
+
 ## Using UDP
 
 To configure a LoadBalancer to use UDP, you must set **both** the <code>protocol</code> and <code>backend-protocol</code> annotations. If you only set <code>protocol</code> to <code>udp</code>, Vultr Load Balancers will default the backend protocol to <code>tcp</code>, which may cause issues with UDP traffic.
