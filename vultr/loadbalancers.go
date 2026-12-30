@@ -498,8 +498,8 @@ func (l *loadbalancers) createNewLoadBalancer(ctx context.Context, clusterName s
 		return nil, fmt.Errorf("load-balancer is not yet active - current status: %s", lb.Status)
 	}
 
-	if err := l.reconcileReverseDNS(ctx, service, lb); err != nil {
-		return nil, err
+	if dnsErr := l.reconcileReverseDNS(ctx, service, lb); dnsErr != nil {
+		return nil, dnsErr
 	}
 	ingress, err := l.buildLoadBalancerIngress(service, lb)
 	if err != nil {

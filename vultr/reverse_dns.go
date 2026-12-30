@@ -114,8 +114,8 @@ func (l *loadbalancers) reconcileReverseDNS(ctx context.Context, s *v1.Service, 
 			return fmt.Errorf("%s: %w", annoReverseV6, err)
 		}
 	}
-	if err := l.checkPTROwner(ctx, s, lb.ID); err != nil {
-		return err
+	if ownerErr := l.checkPTROwner(ctx, s, lb.ID); ownerErr != nil {
+		return ownerErr
 	}
 	api := l.client.LoadBalancer
 	current, _, err := api.GetReverseDNS(ctx, lb.ID) //nolint:bodyclose
