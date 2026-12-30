@@ -1000,6 +1000,9 @@ func getHealthCheckPath(service *v1.Service) string {
 }
 
 func getHealthCheckPort(service *v1.Service) (int, error) {
+	if len(service.Spec.Ports) == 0 {
+		return 0, fmt.Errorf("service %s/%s has no ports", service.Namespace, service.Name)
+	}
 	port, ok := service.Annotations[annoVultrHealthCheckPort]
 	if !ok {
 		return int(service.Spec.Ports[0].NodePort), nil
@@ -1012,14 +1015,14 @@ func getHealthCheckPort(service *v1.Service) (int, error) {
 
 	for _, v := range service.Spec.Ports {
 		if int(v.Port) == portInt {
-			return int(v.Port), nil
+			if v.NodePort == 0 {
+				return 0, fmt.Errorf("health check port %d has no NodePort for service %s/%s", portInt, service.Namespace, service.Name)
+			}
+			return int(v.NodePort), nil
 		}
-		// The provided port does not exist
-		return 0, fmt.Errorf("provided health check port %d does not exist for service %s/%s", portInt, service.Namespace, service.Name) //nolint
 	}
 
-	// need to default a return here
-	return 0, nil
+	return 0, fmt.Errorf("provided health check port %d does not exist for service %s/%s", portInt, service.Namespace, service.Name)
 }
 
 func getHealthCheckInterval(service *v1.Service) (int, error) {
