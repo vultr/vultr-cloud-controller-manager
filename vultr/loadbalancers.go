@@ -28,6 +28,8 @@ import (
 )
 
 const (
+	annoVultrReservedIP = "service.beta.kubernetes.io/vultr-loadbalancer-reserved-ip"
+
 	// annoVultrLoadBalancerLabel is used to set custom labels for load balancers
 	annoVultrLoadBalancerLabel = "service.beta.kubernetes.io/vultr-loadbalancer-label"
 
@@ -485,6 +487,14 @@ func (l *loadbalancers) createNewLoadBalancer(ctx context.Context, clusterName s
 		return nil, err
 	}
 	lbReq.Region = l.zone
+	// A reservation can only be attached at creation. Never fall back to a dynamic IP.
+	if value, ok := service.Annotations[annoVultrReservedIP]; ok {
+		id := strings.TrimSpace(value)
+		if !govalidator.IsUUID(id) {
+			return nil, fmt.Errorf("%s must contain a reserved IPv4 subscription UUID", annoVultrReservedIP)
+		}
+		lbReq.ReservedIPV4 = id
+	}
 	lb, _, err := l.client.LoadBalancer.Create(ctx, lbReq) //nolint:bodyclose
 	if err != nil {
 		return nil, fmt.Errorf("failed to create load-balancer: %s", err)
