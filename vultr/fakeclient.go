@@ -245,6 +245,22 @@ type fakeLB struct {
 	deletedLB       bool
 }
 
+func (f *fakeLB) GetReverseDNS(context.Context, string) (*govultr.LoadBalancerReverseDNS, *http.Response, error) {
+	return &govultr.LoadBalancerReverseDNS{IPV4: []string{}}, nil, nil
+}
+
+func (f *fakeLB) UpdateReverseIPV4(context.Context, string, string) error {
+	return nil
+}
+
+func (f *fakeLB) AddReverseIPV6(context.Context, string, []govultr.LBReverseIPV6) error {
+	return nil
+}
+
+func (f *fakeLB) DeleteReverseIPV6(context.Context, string, string) error {
+	return nil
+}
+
 // Create creates loadbalancer
 func (f *fakeLB) Create(_ context.Context, _ *govultr.LoadBalancerReq) (*govultr.LoadBalancer, *http.Response, error) {
 	return &govultr.LoadBalancer{
