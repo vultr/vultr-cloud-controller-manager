@@ -28,7 +28,9 @@ func TestReservedIPCreateOnly(t *testing.T) {
 			if body["reserved_ipv4"] != id {
 				t.Errorf("missing reservation: %v", body)
 			}
-			fmt.Fprint(w, `{"load_balancer":{"id":"lb-1","status":"active","ipv4":"192.0.2.1"}}`)
+			if _, err := fmt.Fprint(w, `{"load_balancer":{"id":"lb-1","status":"active","ipv4":"192.0.2.1"}}`); err != nil {
+				t.Error(err)
+			}
 		case http.MethodPatch:
 			if _, ok := body["reserved_ipv4"]; ok {
 				t.Error("reservation on update")
