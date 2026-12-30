@@ -1035,7 +1035,7 @@ func getHealthCheckUnhealthy(service *v1.Service) (int, error) {
 
 	unhealthyInt, err := strconv.Atoi(unhealthy)
 	if err != nil {
-		return 0, fmt.Errorf("failed to retrieve health check unhealthy treshold %s - %s", annoVultrHealthCheckUnhealthyThreshold, err)
+		return 0, fmt.Errorf("failed to retrieve health check unhealthy threshold %s - %s", annoVultrHealthCheckUnhealthyThreshold, err)
 	}
 
 	return unhealthyInt, err
@@ -1049,7 +1049,7 @@ func getHealthCheckHealthy(service *v1.Service) (int, error) {
 
 	healthyInt, err := strconv.Atoi(healthy)
 	if err != nil {
-		return 0, fmt.Errorf("failed to retrieve health check healthy treshold %s - %s", annoVultrHealthCheckHealthyThreshold, err)
+		return 0, fmt.Errorf("failed to retrieve health check healthy threshold %s - %s", annoVultrHealthCheckHealthyThreshold, err)
 	}
 
 	return healthyInt, err

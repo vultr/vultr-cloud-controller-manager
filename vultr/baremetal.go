@@ -53,7 +53,7 @@ func vultrByBareMetalID(ctx context.Context, client *govultr.Client, id string) 
 }
 
 // vultrByBareMetalName returns a vultr bare metal for a given NodeName.
-// Note that if multiple nodes with the same name exist and error will be thrown.
+// Note that if multiple nodes with the same name exist an error will be thrown.
 func vultrByBareMetalName(ctx context.Context, client *govultr.Client, nodeName types.NodeName) (*govultr.BareMetalServer, error) {
 	listOptions := &govultr.ListOptions{PerPage: 300}
 
@@ -111,7 +111,7 @@ func (i *instancesv2) nodeBareMetalAddresses(baremetal *govultr.BareMetalServer)
 
 	// make sure we have public ip
 	if baremetal.MainIP == "" {
-		return nil, fmt.Errorf("require both public IP")
+		return nil, fmt.Errorf("require a public IP")
 	}
 
 	addresses = append(addresses,

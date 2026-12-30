@@ -30,7 +30,7 @@ func newInstancesV2(client *govultr.Client) cloudprovider.InstancesV2 {
 	return &instancesv2{client}
 }
 
-// InstanceExists return bool whether the instance exists
+// InstanceExists returns bool whether the instance exists
 func (i *instancesv2) InstanceExists(ctx context.Context, node *v1.Node) (bool, error) {
 	bm := false
 
