@@ -148,7 +148,7 @@ func (f *FakeInstance) GetBandwidth(_ context.Context, _ string) (*govultr.Bandw
 	panic("implement me")
 }
 
-// GetNeighbors gets neighors for an instance
+// GetNeighbors gets neighbors for an instance
 func (f *FakeInstance) GetNeighbors(_ context.Context, _ string) (*govultr.Neighbors, *http.Response, error) {
 	panic("implement me")
 }
@@ -168,7 +168,7 @@ func (f *FakeInstance) DetachISO(_ context.Context, _ string) (*http.Response, e
 	panic("implement me")
 }
 
-// GetBackupSchedule gets instance backup stchedule
+// GetBackupSchedule gets instance backup schedule
 func (f *FakeInstance) GetBackupSchedule(_ context.Context, _ string) (*govultr.BackupSchedule, *http.Response, error) {
 	panic("implement me")
 }
@@ -228,7 +228,7 @@ func (f *FakeInstance) GetUserData(_ context.Context, _ string) (*govultr.UserDa
 	panic("implement me")
 }
 
-// GetUpgrades gets instance upgade
+// GetUpgrades gets instance upgrades
 func (f *FakeInstance) GetUpgrades(_ context.Context, _ string) (*govultr.Upgrades, *http.Response, error) {
 	panic("implement me")
 }

@@ -24,7 +24,7 @@ func newInstances(client *govultr.Client) cloudprovider.Instances {
 	return &instances{client}
 }
 
-// NodeAddresses return all IPv4 addresses associated to a instance by nodeName.
+// NodeAddresses returns all IPv4 addresses associated with an instance by nodeName.
 func (i *instances) NodeAddresses(ctx context.Context, name types.NodeName) ([]v1.NodeAddress, error) {
 	instance, err := vultrByInstanceName(ctx, i.client, name)
 	if err != nil {
@@ -39,7 +39,7 @@ func (i *instances) NodeAddresses(ctx context.Context, name types.NodeName) ([]v
 	return addresses, nil
 }
 
-// NodeAddressesByProviderID return all IPv4 addresses associated to a instance by ProviderID.
+// NodeAddressesByProviderID returns all IPv4 addresses associated with an instance by ProviderID.
 func (i *instances) NodeAddressesByProviderID(ctx context.Context, providerID string) ([]v1.NodeAddress, error) {
 	id, err := vultrIDFromProviderID(providerID)
 	if err != nil {
@@ -202,7 +202,7 @@ func vultrByInstanceID(ctx context.Context, client *govultr.Client, id string) (
 }
 
 // vultrByName returns a vultr instance for a given NodeName.
-// Note that if multiple nodes with the same name exist and error will be thrown.
+// Note that if multiple nodes with the same name exist an error will be thrown.
 func vultrByInstanceName(ctx context.Context, client *govultr.Client, nodeName types.NodeName) (*govultr.Instance, error) {
 	listOptions := &govultr.ListOptions{PerPage: 300}
 

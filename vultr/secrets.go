@@ -20,7 +20,7 @@ type SecretWatch struct {
 	secrets    map[string][]SecretList
 }
 
-// SecretList is meant to be stored as a slice of type SecretList which stores the name of the secret and it's service
+// SecretList is meant to be stored as a slice of type SecretList which stores the name of the secret and its service
 type SecretList struct {
 	Name    string
 	Service string
@@ -31,7 +31,7 @@ const (
 )
 
 // SecretWatcher is a global variable of type SecretWatch. We use a global variable so that the SecretWatcher can be accessed globally
-// The watcher is meant to be ran as a go routine and in the current CCM we would not be able to run and access it globally otherwise
+// The watcher is meant to be run as a go routine and in the current CCM we would not be able to run and access it globally otherwise
 var SecretWatcher SecretWatch
 
 // SetupSecretWatcher initializes the watcher
